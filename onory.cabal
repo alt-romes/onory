@@ -59,7 +59,7 @@ library
     -- other-modules:
     -- other-extensions:
     build-depends:
-        base >= 4.17 && < 4.21,
+        base >= 4.17 && < 4.23,
         binary >= 0.8.9 && < 0.9,
         bytestring >= 0.11 && < 0.13,
         constraints >= 0.14.2 && < 0.15,
