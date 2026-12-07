@@ -19,8 +19,8 @@ default (Int)
 --------------------------------------------------------------------------------
 -- Interface
 
-rbReq = request @String "rbBroadcast"
-rbDeliver = indication @String "rbDeliver"
+rbReq = request @String "rbReq"
+rbDeliver = indication @String "rbIndication"
 
 reliableBroadcast NoConf = protocol @"rb" do
 
