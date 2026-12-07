@@ -28,6 +28,10 @@ module System.Distributed.Interpret
   -- * Low-level interface
   -- | You may want to use these primitives for low-level uses of the library.
   , runCore, interpSystem, wait
+
+  -- * Internals
+  -- | Exposed for testing.
+  , CoreData(handlers)
   ) where
 
 import GHC.Exts (dataToTag#, Int(I#))

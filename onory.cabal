@@ -100,13 +100,14 @@ executable rsm
     hs-source-dirs:   examples/rsm
 
 test-suite onory-test
-    import:           warnings
-    default-language: GHC2021
-    -- other-modules:
-    -- other-extensions:
+    import:           onory-conf
     type:             exitcode-stdio-1.0
     hs-source-dirs:   test
     main-is:          Main.hs
+    other-modules:    Harness, Flood, RuntimeTests
+    ghc-options:      -with-rtsopts=-N
     build-depends:
-        base,
-        onory
+        mtl,
+        tasty,
+        tasty-expected-failure,
+        tasty-hunit
