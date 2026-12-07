@@ -5,7 +5,7 @@ import System.Distributed.Prelude
 
 --------------------------------------------------------------------------------
 
-newtype UUID = UUID Int deriving (Eq, Ord, Generic, Binary)
+data UUID = UUID Int deriving (Eq, Ord, Generic, Binary)
 data Bytes deriving (Generic, Binary)
 data FloodMessage = FM { to :: Host, i :: UUID, o :: Host, bs :: Bytes } deriving (Generic, Binary)
 
