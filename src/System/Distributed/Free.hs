@@ -1,4 +1,4 @@
-{-# LANGUAGE TemplateHaskell, GADTs, DataKinds, LambdaCase, DuplicateRecordFields, ViewPatterns #-}
+{-# LANGUAGE TemplateHaskell, GADTs, DataKinds, LambdaCase, DuplicateRecordFields, ViewPatterns, UnicodeSyntax #-}
 -- | The functor generating the free monad for the system, core datatypes like
 -- t'Event', TH-derived free-monad actions for every functor constructor, and
 -- other core bits used to define the language.
@@ -6,6 +6,7 @@ module System.Distributed.Free where
 
 import Data.Char
 import GHC.Fingerprint
+import Data.Typeable (typeRepFingerprint)
 import GHC.Records
 import Data.Binary
 import Control.Concurrent.MVar
@@ -176,6 +177,11 @@ $(makeFree ''SystemF)
 
 --------------------------------------------------------------------------------
 -- Instances and utilities
+
+-- | An internal function for type magic
+typeFingerprint :: ∀ msg. TypeRep msg -> Fingerprint
+typeFingerprint = typeRepFingerprint . SomeTypeRep
+
 
 instance Show (Event t) where
   show e = case e of

@@ -404,7 +404,7 @@ internalVerbosity = 5
 --------------------------------------------------------------------------------
 -- * Network
 
--- network-transport(-tcp) take care of reusing transport between two hosts and
+-- network-transport(-tcp) should take care of reusing transport between two hosts and
 -- providing lightweight connections between endpoints (see
 -- https://hackage.haskell.org/package/network-transport-tcp/docs/Network-Transport-TCP.html)
 
@@ -424,7 +424,6 @@ initTcpManager v hostname port decoders coreMsgQ = do
   -- connect to this node.
   let netTrace s = traceIO internalVerbosity s v "Network"
 
-  -- todo: getAddr. For now, use localhost on different ports
   transport <- either (error . show) id <$>
     N.createTransport (N.defaultTCPAddr hostname (show port)) N.defaultTCPParameters
   endpoint <- either (error . show) id <$>
@@ -442,6 +441,7 @@ initTcpManager v hostname port decoders coreMsgQ = do
     event <- N.receive endpoint
     case event of
       N.Received _ [payload] -> do
+        -- Purposefully verbosity+1 instead of netTrace
         traceIO (internalVerbosity+1) ("Received message over the wire " ++ show payload) v "Network"
         let NetworkMessage{tyId, tyStr, msgPayload} = ndecode payload
         M.lookup tyId <$> readMVar decoders >>= \case

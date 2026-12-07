@@ -1,5 +1,4 @@
 {-# LANGUAGE UnicodeSyntax, PatternSynonyms, DataKinds, ViewPatterns #-}
-{-# LANGUAGE AllowAmbiguousTypes #-} -- typeFingerprint
 -- | The core embeded language for distributed systems design.
 --
 -- In contrast, the prelude module exports this module plus the kitchen sink
@@ -7,14 +6,12 @@
 -- of using this embedded language as proper Haskell.
 module System.Distributed.Core where
 
-import GHC.Fingerprint
 import GHC.Records
 import GHC.TypeLits
 import Data.Binary
 import Data.Proxy
 import Data.String
 import Type.Reflection
-import Data.Typeable (typeRepFingerprint)
 import System.Random (Random)
 import Network.Transport (EndPointAddress(..))
 
@@ -445,14 +442,14 @@ ok = pure ()
 -- 
 -- See the example under 'trigger' for messages.
 send :: ∀ msg. (HasField "to" msg Host, Binary msg) => Typeable msg => Event msg
-send = Message (typeFingerprint @msg) (show (typeRep @msg))
+send = Message (typeFingerprint (typeRep @msg)) (show (typeRep @msg))
 
 -- | A message event for receiving messages. A message event is fully defined by
 -- its associated datatype @msg@.
 --
 -- See the example under 'upon' for messages.
 receive :: ∀ msg. (HasField "to" msg Host, Binary msg) => Typeable msg => Event msg
-receive = Message (typeFingerprint @msg) (show (typeRep @msg))
+receive = Message (typeFingerprint (typeRep @msg)) (show (typeRep @msg))
 
 -- | Make a request event from a name and associated content type.
 -- See 'trigger' and 'upon' for examples on how to use 'request'.
@@ -605,8 +602,4 @@ getPort _ = error "malformed Host"
 -- onory as a Haskell library rather than embedded language.
 doIO :: IO a -> System a
 doIO = escapeTheSystem
-
--- | An internal function for type magic
-typeFingerprint :: ∀ msg. Typeable msg => Fingerprint
-typeFingerprint = typeRepFingerprint $ SomeTypeRep (typeRep @msg)
 

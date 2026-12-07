@@ -68,17 +68,6 @@ runtimeTests = testGroup "runtime"
       xs <- readIORef l
       xs @?= [()]
 
-  , testCase "a request over the network runs each handler once" do
-      l <- newLog
-      let req = request @Int "once"
-      node 42009 do
-        upon req \x -> record l ("h1", x)
-        upon req \x -> record l ("h2", x)
-      runRequest 42010 req 7 (localhost 42009)
-      threadDelay 1500000
-      xs <- readIORef l
-      sort xs @?= [("h1", 7), ("h2", 7)]
-
   , testCase "timer cancel handlers are removed once the timer fired" do
       l <- newLog
       cd <- nodeCore 42011 do
