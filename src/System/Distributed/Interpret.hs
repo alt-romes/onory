@@ -205,9 +205,9 @@ runCore SysConf{..} c = do
 
 -- | Interpret a 'System' into the t'Core' system runtime monad.
 interpSystem :: System a -> Core ()
-interpSystem sys = void $ iterM runF sys where
+interpSystem sys = iterM runF (void sys) where
 
-  runF :: SystemF (Core a) -> Core a
+  runF :: SystemF (Core ()) -> Core ()
   runF = \case
     ProtocolBoundary i p n      -> interpProtocol i p                                      >>  n
     UponEvent x impl n          -> registerHandler x (\a ->
@@ -353,7 +353,7 @@ interpProtocol name proto = do
 -- synchronisation variable which should terminate the program and kill all
 -- remaining threads (if this ever happens to not be the case, we can think
 -- about tracking all thread ids for killing).
-exitProtocol :: Core a
+exitProtocol :: Core ()
 exitProtocol = do
   asks inProto >>= \case
     TopLevel -> {- the end -} do
@@ -363,16 +363,17 @@ exitProtocol = do
       syn <- asks mainSync
       trace 5 "Exiting system..."
       liftIO $ notifySync syn
-      return undefined
+      return ()
     Scoped n c thread -> do
       trace 5 $ "Exiting execution of " ++ n ++ "."
       hss <- asks handlers
       liftIO $ do
-        killThread thread -- Stop running.
+
         -- Must delete all handlers for this protocol context!
         atomicModifyIORef' hss
           ((,()) . M.map (filter \(exc,_) -> exc /= Scoped n c thread))
-      return undefined
+        killThread thread -- Stop running.
+      return ()
 
 newExecutor :: IO (Chan (IO ()), ThreadId)
 newExecutor = do
