@@ -616,6 +616,7 @@ instance Eq EventKey where
       (Message _dont1 f1, Message _dont2 f2) -> f1 == f2
       (Timer r1, Timer r2) -> SomeTypeRep r1 == SomeTypeRep r2
       (StopTimer r1, StopTimer r2) -> SomeTypeRep r1 == SomeTypeRep r2
+      (ChannelEvt r1, ChannelEvt r2) -> SomeTypeRep r1 == SomeTypeRep r2
       (Request n1 r1, Request n2 r2) -> n1 == n2 && SomeTypeRep r1 == SomeTypeRep r2
       (Indication n1 r1, Indication n2 r2) -> n1 == n2 && SomeTypeRep r1 == SomeTypeRep r2
       (_, _) -> False
@@ -628,6 +629,7 @@ instance Ord EventKey where
       (Message _dont1 f1, Message _dont2 f2) -> f1 `compare` f2
       (Timer r1, Timer r2) -> SomeTypeRep r1 `compare` SomeTypeRep r2
       (StopTimer r1, StopTimer r2) -> SomeTypeRep r1 `compare` SomeTypeRep r2
+      (ChannelEvt r1, ChannelEvt r2) -> SomeTypeRep r1 `compare` SomeTypeRep r2
       (Request n1 r1, Request n2 r2) -> n1 `compare` n2 <> SomeTypeRep r1 `compare` SomeTypeRep r2
       (Indication n1 r1, Indication n2 r2) -> n1 `compare` n2 <> SomeTypeRep r1 `compare` SomeTypeRep r2
       (_, _) -> I# (dataToTag# a) `compare` I# (dataToTag# b)
