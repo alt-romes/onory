@@ -440,7 +440,8 @@ initTcpManager v hostname port decoders coreMsgQ = do
   _ <- forkIO $ forever $ do
     event <- N.receive endpoint
     case event of
-      N.Received _ [payload] -> do
+      N.Received _ chunks -> do
+        let payload = mconcat chunks
         -- Purposefully verbosity+1 instead of netTrace
         traceIO (internalVerbosity+1) ("Received message over the wire " ++ show payload) v "Network"
         let NetworkMessage{tyId, tyStr, msgPayload} = ndecode payload
@@ -455,8 +456,6 @@ initTcpManager v hostname port decoders coreMsgQ = do
                 -- Write the received message into the core message queue from
                 -- where it will be dequeued and processed by the appropriate handlers
                 writeChan coreMsgQ (Msg (Message @et tyId tyStr) msg)
-      N.Received _ m ->
-        netTrace $ "Unexpected message content: " ++ show m
       N.ConnectionOpened _ _ ep ->
         -- Flag in connection up
         writeChan coreMsgQ (Msg (ChannelEvt (typeRep @InConnUp)) InConnUp{from = Host ep})
