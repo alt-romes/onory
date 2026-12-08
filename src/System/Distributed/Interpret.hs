@@ -371,7 +371,7 @@ exitProtocol = do
         killThread thread -- Stop running.
         -- Must delete all handlers for this protocol context!
         atomicModifyIORef' hss
-          ((,()) . M.map (filter \(exc,_) -> exc == Scoped n c thread))
+          ((,()) . M.map (filter \(exc,_) -> exc /= Scoped n c thread))
       return undefined
 
 newExecutor :: IO (Chan (IO ()), ThreadId)
