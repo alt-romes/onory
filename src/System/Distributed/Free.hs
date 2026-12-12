@@ -110,8 +110,6 @@ data Event (evt_t :: Type) where
   Timer
     :: HasField "time" evt_t Int
     => { argTy :: TypeRep evt_t } -> Event evt_t
-  StopTimer
-    :: { argTy :: TypeRep evt_t } -> Event evt_t
   ChannelEvt
     :: { argTy :: TypeRep evt_t } -> Event evt_t
 
@@ -189,7 +187,6 @@ instance Show (Event t) where
     Indication{name, argTy} -> "indication "   ++ name ++ "@" ++ show argTy
     Message{tyStr, tyId=_}  -> "message "      ++ tyStr
     Timer{argTy}            -> "timer "        ++ show argTy
-    StopTimer{argTy}        -> "cancel timer " ++ show argTy
     ChannelEvt{argTy}       -> "channel "      ++ show argTy
 
 deriving instance Eq Host

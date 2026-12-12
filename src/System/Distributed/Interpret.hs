@@ -189,12 +189,13 @@ runCore :: SysConf -> Core a -> IO Sync
 runCore SysConf{..} c = do
   msgDecoders <- newMVar M.empty
   handlers    <- newIORef M.empty
+  timers      <- newIORef M.empty
   msgQueue    <- newChan
   mainSync    <- newSync
 
   (self, outgoingMsgs) <- initTcpManager verbosity hostname port msgDecoders msgQueue
 
-  let coreData = CoreData { msgQueue, handlers, inProto = TopLevel
+  let coreData = CoreData { msgQueue, handlers, timers, inProto = TopLevel
                           , verbosity, outgoingMsgs, self, msgDecoders
                           , mainSync
                           }
@@ -298,22 +299,17 @@ queueEvent evt t = Core \cd ->
     _ -> writeChan cd.msgQueue (Msg evt t)
 
 -- | Start a timer.
---
--- NB: We create a handler automatically for a special event called stop timer
--- This handler will kill the thread assign to the relevant timer.
 startTimer :: TimerType timer -> Event timer -> timer -> Core ()
 startTimer tt evt@(Timer tr) timer = Core \cd -> do
   let
-    -- Even though this timer may have been started within a particular protocol, any other protocol can register a handler for it.
-    -- To preserve some symmetry, the handler that cancels the timer shall be excuted in the top-level executor
-    registerCancelTimerH tid = atomicModifyIORef' cd.handlers ((,()) . M.insertWith (<>) (EK (StopTimer tr)) [(TopLevel, cancelTimerThread tid)])
+    registerTimerH tid = atomicModifyIORef' cd.timers ((,()) . M.insertWith (<>) (SomeTypeRep tr) [tid])
 
   case tt of
     OneShotTimer -> do
       tid <- forkIO $ do
         threadDelay (timer.time * 1000)
         queueEvent evt timer `unCore` cd
-      registerCancelTimerH tid
+      registerTimerH tid
     PeriodicTimer -> do
       tid <- forkIO $ do
         -- Delay until first occurrence
@@ -325,15 +321,18 @@ startTimer tt evt@(Timer tr) timer = Core \cd -> do
               queueEvent evt timer `unCore` cd
               loop
          in loop
-      registerCancelTimerH tid
+      registerTimerH tid
 startTimer _ _ _ = error "Setup timer should only be called on a timer event"
 
 stopTimer :: Event timer -> Core ()
-stopTimer (Timer t) = queueEvent (StopTimer t) (error "Upon StopTimer event should not be possible to define")
+stopTimer (Timer tr) = Core \cd -> do
+  let k = SomeTypeRep tr
+  tids <- atomicModifyIORef' cd.timers (\m -> (M.delete k m, M.findWithDefault [] k m))
+  mapM_ cancelTimerThread tids
 stopTimer _ = error "Cancel timer should only be called on timer events"
 
-cancelTimerThread :: ThreadId -> Handler
-cancelTimerThread tid = H $ \_ -> killThread tid
+cancelTimerThread :: ThreadId -> IO ()
+cancelTimerThread = killThread
 
 -- | Basically 'interpSystem', but sets the (new) protocol executor in the local env
 interpProtocol :: String -> System a -> Core ()
@@ -535,13 +534,13 @@ ndecode = decode . fromStrict
 -- If we are under no protocol the action is executed by the top-level executor
 type Handlers = IORef (Map EventKey [(ExecutorContext, Handler)])
 
--- -- A handler is a thread reading @t@s from a channel.
--- type Handler = Chan
-
 -- | A handler is a function from some type to a System execution.
 -- The type of the function argument is given by the type rep of the event key
 -- that maps to this handler in the handlers map.
 data Handler = forall t. H (t -> IO ())
+
+-- | Map timer types to the threads running timers for that type
+type Timers = IORef (Map SomeTypeRep [ThreadId])
 
 -- | Either top-level execution context, or a protocol-scoped execution context.
 --
@@ -567,6 +566,7 @@ newtype Core a = Core { unCore :: CoreData -> IO a } -- needs to be STM since th
 data CoreData = CoreData
   { msgQueue :: MsgQueue
   , handlers :: Handlers
+  , timers   :: Timers
   , inProto  :: ExecutorContext -- ^ The protocol we are under, to tag handlers. TopLevel if not under a protocol.
   , verbosity :: Verbosity
   , outgoingMsgs :: MsgQueue
@@ -615,7 +615,6 @@ instance Eq EventKey where
       -- always be \bot for messages coming from other nodes.
       (Message _dont1 f1, Message _dont2 f2) -> f1 == f2
       (Timer r1, Timer r2) -> SomeTypeRep r1 == SomeTypeRep r2
-      (StopTimer r1, StopTimer r2) -> SomeTypeRep r1 == SomeTypeRep r2
       (ChannelEvt r1, ChannelEvt r2) -> SomeTypeRep r1 == SomeTypeRep r2
       (Request n1 r1, Request n2 r2) -> n1 == n2 && SomeTypeRep r1 == SomeTypeRep r2
       (Indication n1 r1, Indication n2 r2) -> n1 == n2 && SomeTypeRep r1 == SomeTypeRep r2
@@ -628,7 +627,6 @@ instance Ord EventKey where
       -- on the Eq instance above.
       (Message _dont1 f1, Message _dont2 f2) -> f1 `compare` f2
       (Timer r1, Timer r2) -> SomeTypeRep r1 `compare` SomeTypeRep r2
-      (StopTimer r1, StopTimer r2) -> SomeTypeRep r1 `compare` SomeTypeRep r2
       (ChannelEvt r1, ChannelEvt r2) -> SomeTypeRep r1 `compare` SomeTypeRep r2
       (Request n1 r1, Request n2 r2) -> n1 `compare` n2 <> SomeTypeRep r1 `compare` SomeTypeRep r2
       (Indication n1 r1, Indication n2 r2) -> n1 `compare` n2 <> SomeTypeRep r1 `compare` SomeTypeRep r2
